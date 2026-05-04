@@ -1,0 +1,13 @@
+fastapi
+uvicorn
+jinja2
+python-multipart
+httpx
+python-dotenv
+google-genai
+pybit
+requests
+openpyxl
+pyxlsb
+pypdf
+pandas
