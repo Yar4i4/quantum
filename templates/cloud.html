@@ -1,0 +1,334 @@
+<!-- /root/web/templates/cloud.html -->
+{% extends "base.html" %}
+{% block content %}
+<div class="fixed inset-0 top-[65px] flex overflow-hidden font-sans antialiased text-[11px]">
+    
+    <!-- ЛЕВАЯ ПАНЕЛЬ: МОНИТОР -->
+    <aside id="left-panel" class="w-64 flex-shrink-0 border-r border-gray-800 bg-zinc-900/50 backdrop-blur-md flex flex-col transition-all duration-300">
+        <div class="p-4 border-b border-gray-800 flex justify-between items-center bg-black/20">
+            <span class="font-bold uppercase tracking-widest text-[9px] text-blue-500">Storage Monitor</span>
+            <button onclick="togglePanel('left')" class="text-gray-500 hover:text-blue-300 transition-colors">◀</button>
+        </div>
+        
+        <div class="p-6 space-y-6">
+            <div class="space-y-2">
+                <div class="flex justify-between text-[9px] uppercase font-bold text-gray-500">
+                    <span>Занято на сервере</span>
+                    <span id="disk-pct">{{ disk.pct }}%</span>
+                </div>
+                <div class="w-full h-1.5 bg-gray-800 rounded-full overflow-hidden">
+                    <div id="disk-bar" class="h-full bg-blue-600 transition-all duration-1000" style="width: {{ disk.pct }}%"></div>
+                </div>
+                <div class="text-[8px] text-gray-600 font-mono">Used: {{ disk.used }} GB / Total: {{ disk.total }} GB</div>
+            </div>
+
+            <!-- НАВИГАЦИЯ ПО ПАПКАМ -->
+            <div class="space-y-1 pt-4 border-t border-gray-800">
+                <div class="text-[8px] uppercase text-gray-600 font-black mb-2 tracking-widest">Локации</div>
+                <a href="/projects/cloud?path=/temp" class="flex items-center p-3 rounded-xl transition-all {% if current_path == '/temp' %}bg-blue-600/20 text-blue-400 border border-blue-600/30{% else %}text-gray-500 hover:bg-zinc-800{% endif %}">
+                    <span class="mr-3 text-sm">📥</span> Временные
+                </a>
+                <a href="/projects/cloud?path=/system/index" class="flex items-center p-3 rounded-xl transition-all {% if current_path == '/system/index' %}bg-blue-900/40 text-blue-300 border border-blue-500/30 shadow-[0_0_15px_rgba(30,58,138,0.3)]{% else %}text-gray-500 hover:bg-zinc-800{% endif %}">
+                    <span class="mr-3 text-sm">💎</span> Индекс+
+                </a>
+            </div>
+
+            <div class="p-4 bg-blue-900/10 border border-blue-900/30 rounded-2xl text-[10px] text-blue-400 leading-relaxed italic mt-10">
+                {% if user.level == 2 %}
+                    Режим Администратора: Полный контроль данных и индексации.
+                {% else %}
+                    Лимит загрузки: 1МБ. Файлы в Индекс+ защищены от удаления.
+                {% endif %}
+            </div>
+        </div>
+    </aside>
+
+    <!-- ЦЕНТР: ПРОВОДНИК -->
+    <section id="drop-zone" class="flex-grow flex flex-col bg-black relative group">
+        <!-- КВОТА WARNING (Только для Level 1) -->
+        {% if quota_warning %}
+        <div class="bg-red-900/80 text-white text-[10px] font-black uppercase py-2 text-center animate-pulse z-50">
+            ⚠️ Внимание: Хранилище заполнено более чем на 70%! Очистите временные файлы.
+        </div>
+        {% endif %}
+
+        <div id="drop-overlay" class="hidden absolute inset-0 z-50 pointer-events-none bg-blue-600/10 border-4 border-dashed border-blue-500/50 flex items-center justify-center backdrop-blur-sm transition-all">
+            <div class="text-center">
+                <div class="text-6xl mb-4 animate-bounce">📥</div>
+                <div class="text-white font-black text-2xl uppercase tracking-[0.3em]">UPLOAD</div>
+            </div>
+        </div>
+
+        <!-- Header Проводника -->
+        <div class="h-12 border-b border-gray-800 flex items-center justify-between px-4 bg-zinc-900/30">
+            <div class="flex items-center space-x-4">
+                <button id="btn-left-open" onclick="togglePanel('left')" class="hidden text-gray-500 hover:text-white">📊</button>
+                {% if user.level > 0 %}
+                <input type="checkbox" id="select-all" onclick="toggleSelectAll(this.checked)" class="w-3 h-3 accent-blue-600 cursor-pointer">
+                {% endif %}
+                <div class="flex items-center font-black uppercase text-[10px] tracking-tighter space-x-2">
+                    <span class="text-gray-600">Хранилище</span>
+                    <span class="text-gray-800">/</span>
+                    <span class="text-blue-500">{{ current_path.strip('/').replace('/', ' / ') }}</span>
+                </div>
+            </div>
+            
+            <div class="flex items-center space-x-2">
+                {% if user.level == 2 %}
+                    {% if current_path == '/temp' %}
+                    <button onclick="moveSelected('/system/index')" id="btn-move" class="hidden text-[10px] bg-blue-900/40 text-blue-400 border border-blue-800 px-3 py-1 rounded font-black uppercase hover:bg-blue-700 hover:text-white transition-all">💎 В Индекс+</button>
+                    {% endif %}
+                    <button onclick="deleteSelected()" id="btn-delete" class="hidden text-[10px] bg-red-900/40 text-red-500 border border-red-900/50 px-3 py-1 rounded font-black uppercase hover:bg-red-600 hover:text-white transition-all">🗑️ Удалить</button>
+                    <button id="btn-right-open" onclick="togglePanel('right')" class="hidden text-gray-500 hover:text-white">⚙️</button>
+                {% endif %}
+                <button onclick="copyBulkLinks()" id="btn-bulk" class="hidden text-[10px] bg-blue-700 text-white px-3 py-1 rounded font-black uppercase">📋 Ссылки пачкой</button>
+            </div>
+        </div>
+        <!-- Список файлов -->
+        <div id="file-list" class="flex-grow overflow-y-auto p-6 space-y-2 custom-scroll">
+            {% if files %}
+                {% for f in files %}
+                <div class="file-row bg-zinc-900/40 border border-gray-800 p-3 rounded-xl flex items-center justify-between group hover:border-blue-900/50 transition-all context-target" 
+                     data-key="{{ f.shared_key }}">
+                    
+                    <div class="flex items-center flex-grow pr-6">
+                        {% if user.level > 0 %}
+                        <input type="checkbox" class="file-checkbox w-3 h-3 mr-4 accent-blue-600 cursor-pointer" onchange="updateActionBtns()">
+                        {% endif %}
+                        <div class="overflow-hidden w-full">
+                            <div class="flex items-center space-x-3 mb-0.5">
+                                <div class="text-[8px] {% if current_path.startswith('/system') %}text-blue-400{% else %}text-gray-600{% endif %} font-mono uppercase">
+                                    {{ '∞ АРХИВНЫЙ СТАТУС' if current_path.startswith('/system') else 'Срок удаления: ' + f.expiry[:16].replace('T', ' ') }}
+                                </div>
+                                <!-- ШКАЛА ИНДЕКСАЦИИ (Только для Индекс+) -->
+                                {% if current_path.startswith('/system') %}
+                                <div id="idx-container-{{ f.shared_key }}" class="flex-grow max-w-[120px] h-1 bg-gray-800 rounded-full overflow-hidden">
+                                    <div id="idx-bar-{{ f.shared_key }}" class="h-full bg-green-600 transition-all duration-500" style="width: 0%"></div>
+                                </div>
+                                <span id="idx-pct-{{ f.shared_key }}" class="text-[7px] text-green-700 font-mono">0%</span>
+                                {% endif %}
+                            </div>
+                            <div class="text-[12px] font-bold text-gray-300 truncate">{{ f.name }}</div>
+                            <div class="text-[9px] text-gray-600 font-mono">{{ f.size }}</div>
+                        </div>
+                    </div>
+                    
+                    <div class="flex items-center space-x-2">
+                        <button onclick="copyText('http://80.92.206.45/f/{{ f.shared_key }}', this)" 
+                                class="px-4 py-1.5 bg-zinc-800 border border-gray-700 text-white text-[9px] font-black uppercase rounded-lg hover:bg-blue-700 transition-all">
+                            Copy Link
+                        </button>
+                        {% if user.level == 2 %}
+                        <button onclick="fastDelete('{{ f.shared_key }}')" 
+                                class="p-1.5 bg-red-900/20 border border-red-900/40 text-red-500 rounded-lg hover:bg-red-600 hover:text-white transition-all" 
+                                title="Удалить немедленно">
+                            🗑️
+                        </button>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            {% else %}
+                <div id="empty-hint" class="h-full flex flex-col items-center justify-center opacity-20 pointer-events-none">
+                    <div class="text-8xl mb-4">📂</div>
+                    <div class="uppercase tracking-[0.5em] text-sm text-blue-400 font-bold italic">Папка пуста</div>
+                </div>
+            {% endif %}
+        </div>
+    </section>
+
+    <!-- ПРАВАЯ ПАНЕЛЬ: НАСТРОЙКИ СРОКА (Только Админ) -->
+    {% if user.level == 2 %}
+    <aside id="right-panel" class="w-[320px] flex-shrink-0 border-l border-gray-800 bg-zinc-900/95 flex flex-col shadow-2xl transition-all duration-300">
+        <div class="p-4 border-b border-gray-800 flex justify-between items-center bg-black/20">
+            <button onclick="togglePanel('right')" class="text-gray-500 hover:text-gray-300 transition-colors">▶</button>
+            <span class="font-bold uppercase tracking-widest text-[9px] text-gray-500">Expiry Policy</span>
+        </div>
+
+        <div class="p-6 space-y-8">
+            <div class="space-y-4">
+                <div class="flex justify-between items-end">
+                    <label class="text-[9px] uppercase font-black text-blue-500 tracking-widest">Срок хранения (часы)</label>
+                    <span id="hours-val" class="text-2xl font-black text-white italic">168h</span>
+                </div>
+                <input type="range" id="hours-range" min="1" max="8760" value="168" 
+                       oninput="updateHoursLabel(this.value)" 
+                       class="w-full h-1.5 bg-gray-800 rounded-lg appearance-none cursor-pointer accent-blue-600">
+                <div class="grid grid-cols-4 gap-1">
+                    {% for v in [1, 24, 168, 8760] %}<button onclick="setHours({{v}})" class="py-1 text-[8px] border border-gray-800 rounded hover:bg-zinc-800">{{v}}h</button>{% endfor %}
+                </div>
+            </div>
+            <button onclick="saveCloudConfig()" class="w-full py-4 bg-blue-900/20 border border-blue-700 text-blue-400 text-[10px] font-black uppercase rounded-xl hover:bg-blue-700 hover:text-white transition-all">
+                💾 Сохранить политику
+            </button>
+        </div>
+    </aside>
+    {% endif %}
+</div>
+
+<!-- КОНТЕКСТНОЕ МЕНЮ -->
+<div id="context-menu" class="hidden fixed z-[100] w-52 bg-zinc-900 border border-gray-700 shadow-2xl rounded-xl overflow-hidden py-1">
+    <button onclick="ctxAction('copy')" class="w-full text-left px-4 py-2 hover:bg-blue-600 text-[10px] uppercase font-bold flex items-center"><span class="mr-2">🔗</span> Копировать ссылку</button>
+    {% if user.level == 2 and current_path == '/temp' %}
+    <button onclick="ctxAction('move')" class="w-full text-left px-4 py-2 hover:bg-blue-600 text-[10px] uppercase font-bold flex items-center border-t border-gray-800"><span class="mr-2">💎</span> В Индекс+</button>
+    {% endif %}
+    {% if user.level == 2 %}
+    <button onclick="ctxAction('delete')" class="w-full text-left px-4 py-2 hover:bg-red-600 text-[10px] uppercase font-bold flex items-center border-t border-gray-800 text-red-500"><span class="mr-2">🗑️</span> Удалить</button>
+    {% endif %}
+</div>
+
+<style>
+    .animate-pulse-once { animation: pulseOnce 1s ease-out; }
+    @keyframes pulseOnce { 0% { background: rgba(37, 99, 235, 0.2); } 100% { background: transparent; } }
+    .custom-scroll::-webkit-scrollbar { width: 4px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #1e3a8a; border-radius: 10px; }
+    input[type=range]::-webkit-slider-thumb { border: 2px solid #1e40af; height: 16px; width: 16px; border-radius: 50%; background: #fff; cursor: pointer; margin-top: -6px; }
+</style>
+
+<script>
+    let bulkLinks = [];
+    let dragCounter = 0;
+    let contextKey = null;
+    const currentPath = "{{ current_path }}";
+    const userLevel = {{ user.level }};
+
+    window.onload = () => {
+        if (userLevel === 2) {
+            const savedHours = {{ config.cloud_expire_hours or 168 }};
+            const range = document.getElementById('hours-range');
+            if (range) { range.value = savedHours; updateHoursLabel(savedHours); }
+        }
+        refreshDiskInfo();
+        startProgressPolling();
+    };
+
+    // --- ИНДЕКСАЦИЯ POLLING ---
+    function startProgressPolling() {
+        if (!currentPath.startsWith('/system')) return;
+        document.querySelectorAll('.file-row').forEach(row => {
+            const key = row.getAttribute('data-key');
+            pollFile(key);
+        });
+    }
+
+    async function pollFile(key) {
+        const bar = document.getElementById('idx-bar-' + key);
+        const pctText = document.getElementById('idx-pct-' + key);
+        if (!bar || !pctText) return;
+        try {
+            const res = await fetch(`/api/cloud/index-status/${key}`);
+            const data = await res.json();
+            // ПРОФИ: Защита от undefined%
+            const prog = (data && typeof data.progress !== 'undefined') ? data.progress : 0;
+            const status = data.status || 'pending';
+            bar.style.width = prog + '%';
+            pctText.innerText = prog + '%';
+            if (status === 'processing' || status === 'pending') { setTimeout(() => pollFile(key), 2000); }
+            else if (status === 'complete') { 
+                bar.classList.replace('bg-green-600', 'bg-blue-500'); 
+                pctText.innerText = 'ИЗУЧЕНО';
+            }
+            else if (status.includes('error')) {
+                pctText.innerText = 'ОШИБКА';
+                pctText.classList.add('text-red-500');
+            }
+        } catch(e) {}
+    }
+
+    // --- КОНТЕКСТНОЕ МЕНЮ ---
+    {% if user.level > 0 %}
+    document.querySelectorAll('.file-row').forEach(row => {
+        row.addEventListener('contextmenu', e => {
+            e.preventDefault();
+            contextKey = row.getAttribute('data-key');
+            const menu = document.getElementById('context-menu');
+            menu.style.top = e.pageY + 'px'; menu.style.left = e.pageX + 'px';
+            menu.classList.remove('hidden');
+        });
+    });
+    window.onclick = () => document.getElementById('context-menu')?.classList.add('hidden');
+    async function ctxAction(type) {
+        if (!contextKey) return;
+        if (type === 'copy') copyText('http://80.92.206.45/f/' + contextKey);
+        if (type === 'move') moveSelected('/system/index', [contextKey]);
+        if (type === 'delete') fastDelete(contextKey);
+    }
+    {% endif %}
+
+    // --- УПРАВЛЕНИЕ ---
+    function toggleSelectAll(isChecked) {
+        document.querySelectorAll('.file-checkbox').forEach(cb => cb.checked = isChecked);
+        updateActionBtns();
+    }
+
+    function updateActionBtns() {
+        const count = document.querySelectorAll('.file-checkbox:checked').length;
+        if (userLevel === 2) {
+            document.getElementById('btn-delete')?.classList.toggle('hidden', count === 0);
+            document.getElementById('btn-move')?.classList.toggle('hidden', count === 0);
+        }
+        document.getElementById('btn-bulk')?.classList.toggle('hidden', count === 0);
+    }
+
+    async function fastDelete(key) {
+        if (!confirm("Удалить объект?")) return;
+        const res = await fetch('/api/cloud/delete', {method: 'POST', body: JSON.stringify({keys: [key]}), headers: {'Content-Type': 'application/json'}});
+        if (res.ok) { document.querySelector(`.file-row[data-key="${key}"]`)?.remove(); refreshDiskInfo(); }
+    }
+
+    async function deleteSelected() {
+        const keys = Array.from(document.querySelectorAll('.file-checkbox:checked')).map(cb => cb.closest('.file-row').getAttribute('data-key'));
+        if (confirm(`Удалить объектов: ${keys.length}?`)) {
+            const res = await fetch('/api/cloud/delete', {method: 'POST', body: JSON.stringify({keys: keys}), headers: {'Content-Type': 'application/json'}});
+            if (res.ok) location.reload();
+        }
+    }
+
+    async function moveSelected(target, keys = null) {
+        const targetKeys = keys || Array.from(document.querySelectorAll('.file-checkbox:checked')).map(cb => cb.closest('.file-row').getAttribute('data-key'));
+        const res = await fetch('/api/cloud/move', {method: 'POST', body: JSON.stringify({keys: targetKeys, target: target}), headers: {'Content-Type': 'application/json'}});
+        if (res.ok) location.reload();
+    }
+
+    function copyText(text, btnElement) {
+        const t = document.createElement("textarea"); t.value = text; t.style.position = "fixed"; document.body.appendChild(t); t.select();
+        try { document.execCommand('copy'); if (btnElement) { btnElement.innerText = "COPIED!"; setTimeout(() => btnElement.innerText = "COPY LINK", 1000); } } catch (err) {}
+        document.body.removeChild(t);
+    }
+
+    function copyBulkLinks() {
+        const links = Array.from(document.querySelectorAll('.file-checkbox:checked')).map(cb => 'http://80.92.206.45/f/' + cb.closest('.file-row').getAttribute('data-key'));
+        copyText(links.join(' '), document.getElementById('btn-bulk'));
+    }
+
+    // --- DRAG & DROP ---
+    const zone = document.getElementById('drop-zone'), overlay = document.getElementById('drop-overlay');
+    ['dragover', 'drop'].forEach(evt => window.addEventListener(evt, e => { e.preventDefault(); e.stopPropagation(); }));
+    zone.addEventListener('dragenter', e => { if (userLevel > 0) dragCounter++; overlay.classList.remove('hidden'); });
+    zone.addEventListener('dragleave', e => { if (userLevel > 0) { dragCounter--; if (dragCounter === 0) overlay.classList.add('hidden'); } });
+    zone.addEventListener('drop', e => { 
+        if (userLevel === 0) return;
+        dragCounter = 0; overlay.classList.add('hidden'); 
+        if (e.dataTransfer.files.length) startCloudUpload(Array.from(e.dataTransfer.files)); 
+    });
+
+    async function startCloudUpload(files) {
+        document.getElementById('empty-hint')?.remove();
+        const res = await fetch('/api/cloud/reserve', {method: 'POST', body: JSON.stringify({count: files.length}), headers: {'Content-Type': 'application/json'}});
+        const { shared_key } = await res.json();
+        const formData = new FormData();
+        formData.append('shared_key', shared_key); formData.append('folder', currentPath);
+        files.forEach(f => formData.append('files', f));
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', '/api/cloud/upload');
+        xhr.onload = () => location.reload();
+        xhr.send(formData);
+    }
+
+    function updateHoursLabel(v) { let l = v + 'h'; if (v >= 168) l = Math.floor(v/168) + 'w'; if (v >= 8760) l = Math.floor(v/8760) + 'y'; document.getElementById('hours-val').innerText = l; }
+    function setHours(v) { if(document.getElementById('hours-range')) { document.getElementById('hours-range').value = v; updateHoursLabel(v); } }
+    async function saveCloudConfig() { await fetch('/api/cloud/config', {method: 'POST', body: JSON.stringify({hours: document.getElementById('hours-range').value}), headers: {'Content-Type': 'application/json'}}); alert("Saved."); }
+    async function refreshDiskInfo() { try { const r = await fetch('/api/cloud/disk'); const d = await r.json(); document.getElementById('disk-pct').innerText = d.pct + '%'; document.getElementById('disk-bar').style.width = d.pct + '%'; } catch(e) {} }
+    function togglePanel(side) { const p = document.getElementById(side + '-panel'), b = document.getElementById('btn-' + side + '-open'); p?.classList.toggle('hidden'); b?.classList.toggle('hidden'); }
+</script>
+{% endblock %}

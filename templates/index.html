@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="space-y-24 py-10 animate-fade-in">
+    
+    <!-- Hero Section -->
+    <section class="text-center space-y-6">
+        <h1 class="text-6xl md:text-8xl font-black tracking-tighter uppercase leading-none">
+            Intelligence <br>
+            <span class="text-green-700">Portfolio</span>
+        </h1>
+        <p class="text-gray-500 max-w-2xl mx-auto text-sm md:text-base uppercase tracking-[0.2em] font-medium italic">
+            Разработка автономных квантовых систем анализа и систем управления ресурсами.
+        </p>
+    </section>
+
+    <!-- Projects Grid -->
+    <section class="grid grid-cols-1 md:grid-cols-2 gap-8 px-4">
+        
+        <!-- Project 1: Crypto Analyst -->
+        <div class="slate-card p-10 rounded-3xl group hover:border-green-700 transition-all duration-500 cursor-pointer" 
+             onclick="location.href='/projects/crypto-analyst'">
+            <div class="flex justify-between items-start mb-10">
+                <div class="w-12 h-12 bg-green-900/30 rounded-full flex items-center justify-center text-2xl group-hover:scale-110 transition">🦅</div>
+                <span class="text-[10px] font-bold uppercase tracking-widest text-green-600 border border-green-900 px-3 py-1 rounded-full">Active Phase</span>
+            </div>
+            <h3 class="text-3xl font-black uppercase tracking-tighter mb-4 group-hover:text-green-600 transition">
+                Quantum <br>Intelligence
+            </h3>
+            <p class="text-gray-400 text-sm leading-relaxed mb-8">
+                Веб-приложение для глубокого анализа BTC/ETH. Тройной каскад Gemini 1.5 Pro для детекции следов Smart Money, политических триггеров и теневых капиталов.
+            </p>
+            <div class="flex space-x-3">
+                <span class="text-[9px] font-bold uppercase bg-zinc-800 px-2 py-1 rounded">FastAPI</span>
+                <span class="text-[9px] font-bold uppercase bg-zinc-800 px-2 py-1 rounded">Quant Logic</span>
+                <span class="text-[9px] font-bold uppercase bg-zinc-800 px-2 py-1 rounded">AI Cascade</span>
+            </div>
+        </div>
+
+        <!-- Project 2: Resource Control -->
+        <div class="slate-card p-10 rounded-3xl opacity-40 grayscale hover:grayscale-0 transition-all duration-500">
+            <div class="flex justify-between items-start mb-10">
+                <div class="w-12 h-12 bg-gray-800 rounded-full flex items-center justify-center text-2xl">📊</div>
+                <span class="text-[10px] font-bold uppercase tracking-widest text-gray-500 border border-gray-700 px-3 py-1 rounded-full">Development</span>
+            </div>
+            <h3 class="text-3xl font-black uppercase tracking-tighter mb-4">
+                Resource <br>Control
+            </h3>
+            <p class="text-gray-400 text-sm leading-relaxed mb-8">
+                Система автоматизированного учета трудозатрат и оптимизации кадровых ресурсов. Аналитика эффективности рабочих процессов в реальном времени.
+            </p>
+            <div class="flex space-x-3">
+                <span class="text-[9px] font-bold uppercase bg-zinc-800 px-2 py-1 rounded">HR-Tech</span>
+                <span class="text-[9px] font-bold uppercase bg-zinc-800 px-2 py-1 rounded">Data Science</span>
+            </div>
+        </div>
+
+    </section>
+
+    <!-- Ideas Section Preview -->
+    <section class="max-w-4xl mx-auto px-4 py-16 border-t border-gray-900">
+        <div class="flex flex-col md:flex-row justify-between items-center space-y-6 md:space-y-0">
+            <div class="text-left">
+                <h4 class="text-xs font-bold text-green-700 uppercase tracking-[0.5em] mb-2">Thoughts & Vision</h4>
+                <h2 class="text-2xl font-bold uppercase">Закулисье и Идеи</h2>
+            </div>
+            <a href="/ideas" class="text-xs uppercase font-bold border-b border-green-700 pb-1 hover:text-green-600 transition">
+                Смотреть все записи →
+            </a>
+        </div>
+    </section>
+
+</div>
+
+<style>
+    @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(20px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in { animation: fadeIn 0.8s ease forwards; }
+</style>
+{% endblock %}

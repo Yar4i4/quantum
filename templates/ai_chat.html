@@ -1,0 +1,385 @@
+<!-- /root/web/templates/ai_chat.html -->
+{% extends "base.html" %}
+{% block content %}
+<div class="fixed inset-0 top-[65px] flex overflow-hidden font-sans text-sm bg-black">
+
+    <!-- ЛЕВАЯ ПАНЕЛЬ: ИСТОРИЯ (Доступна Level 1 и 2) -->
+    <aside id="left-panel" class="w-64 flex-shrink-0 border-r border-gray-800 bg-zinc-900/80 backdrop-blur-md flex flex-col transition-all duration-300">
+        <div class="p-4 border-b border-gray-800 flex justify-between items-center bg-black/40">
+            {% if user.level > 0 %}
+            <button onclick="startNewChat()" class="w-full py-2 bg-zinc-800 hover:bg-zinc-700 text-green-500 font-bold rounded border border-green-900/50 transition flex items-center justify-center gap-2 text-[10px] uppercase">
+                <span>➕</span> Новый чат
+            </button>
+            {% else %}
+                <span class="text-[9px] uppercase font-bold text-gray-600 tracking-widest text-center w-full">Только просмотр</span>
+            {% endif %}
+            <button onclick="togglePanel('left')" class="ml-2 text-gray-500 hover:text-gray-300 transition-colors">◀</button>
+        </div>
+        
+        <div id="sessions-list" class="flex-grow overflow-y-auto p-2 space-y-1">
+            <div class="text-center text-gray-600 text-xs mt-10 uppercase tracking-widest opacity-50">Загрузка истории...</div>
+        </div>
+
+        <!-- Ползунок масштаба текста -->
+        <div class="p-4 border-t border-gray-800 bg-zinc-950/50">
+            <div class="flex justify-between items-center mb-2">
+                <span class="text-[10px] uppercase font-bold text-gray-500 tracking-widest">Размер шрифта</span>
+                <span class="text-[10px] text-green-700 font-mono"><span id="zoom-val">100</span>%</span>
+            </div>
+            <input type="range" min="80" max="200" value="100" id="font-slider" class="w-full h-1 bg-gray-800 rounded-lg appearance-none cursor-pointer accent-green-700">
+        </div>
+    </aside>
+
+    <!-- ЦЕНТРАЛЬНАЯ ПАНЕЛЬ: ЧАТ -->
+    <section id="chat-section" class="flex-grow flex flex-col relative bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-zinc-900/20 to-black overflow-hidden">
+        
+        <!-- НЕВИДИМЫЙ ОВЕРЛЕЙ ДЛЯ DRAG & DROP -->
+        {% if user.level > 0 %}
+        <div id="drop-overlay" class="absolute inset-0 bg-green-900/20 backdrop-blur-sm z-50 hidden flex flex-col items-center justify-center border-2 border-dashed border-green-500/40 m-4 rounded-3xl pointer-events-none">
+            <div class="text-4xl mb-2 text-green-500 animate-bounce">📥</div>
+            <div class="text-[11px] font-black text-white uppercase tracking-[0.3em] drop-shadow-md">Отпустите файлы для загрузки</div>
+        </div>
+        {% endif %}
+
+        <!-- Заголовок чата -->
+        <div class="h-12 border-b border-gray-800 flex items-center justify-between px-4 bg-zinc-900/30 z-10">
+            <div class="flex items-center space-x-4">
+                <button id="btn-left-open" onclick="togglePanel('left')" class="hidden text-gray-500 hover:text-white">📜</button>
+                <h2 class="font-black uppercase tracking-widest text-gray-300">ИИ Чат</h2>
+                {% if user.level > 0 %}
+                <span class="text-[8px] bg-green-900/20 text-green-600 px-2 py-0.5 rounded-full border border-green-900/50 uppercase font-bold tracking-widest">Index+ Enabled</span>
+                {% endif %}
+            </div>
+            
+            <div class="flex items-center gap-4">
+                {% if user.level == 2 %}
+                <label class="flex items-center gap-2 cursor-pointer text-[9px] text-gray-500 hover:text-gray-300 transition font-bold uppercase" title="Если включено, отправка будет по Ctrl+Enter">
+                    <input type="checkbox" id="ctrl-enter-toggle" class="accent-green-700 w-3 h-3">
+                    <span>Ctrl + Enter</span>
+                </label>
+                {% endif %}
+                <div id="chat-status" class="text-[10px] text-gray-500 font-mono uppercase">
+                    {% if user.level == 0 %}Read Only Mode{% else %}ONLINE{% endif %}
+                </div>
+                {% if user.level == 2 %}
+                <button id="btn-right-open" onclick="togglePanel('right')" class="hidden text-gray-500 hover:text-white">⚙️</button>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Область сообщений -->
+        <div class="flex-grow relative overflow-hidden flex">
+            <div id="chat-box" class="flex-grow overflow-y-auto p-6 pb-32 space-y-6 scroll-smooth">
+                <div class="text-center text-gray-600 mt-20 font-mono text-xs uppercase tracking-widest opacity-30 italic">
+                    {% if user.level == 0 %}
+                        Режим просмотра. Пожалуйста, авторизуйтесь для доступа к нейросети.
+                    {% else %}
+                        Neural Link Established. Индексация Индекс+ подключена.
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- ТАЙМЛАЙН ВОПРОСОВ -->
+            <div id="chat-timeline" class="w-6 border-l border-gray-800/20 flex flex-col items-center py-6 space-y-3 overflow-y-auto bg-black/5"></div>
+        </div>
+
+        <!-- Область ввода (Только для Level 1 и 2) -->
+        {% if user.level > 0 %}
+        <div class="absolute bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-black via-zinc-950 to-transparent z-10">
+            <div class="w-full max-w-[95%] mx-auto bg-zinc-900 border border-gray-700 rounded-2xl p-2 flex items-end gap-2 shadow-2xl relative transition-all duration-300" id="input-container">
+                
+                <label class="cursor-pointer p-3 text-gray-400 hover:text-green-500 transition rounded-xl hover:bg-zinc-800 flex-shrink-0">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"></path></svg>
+                    <input type="file" id="file-input" class="hidden" multiple accept="image/*,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.binary.macroEnabled.12">
+                </label>
+
+                <div id="file-badge" class="hidden absolute -top-3 left-4 bg-green-700 text-black text-[10px] font-bold px-2 py-1 rounded-full border border-green-500 shadow-lg">
+                    Файлов: <span id="file-count">0</span>
+                </div>
+
+                <textarea id="chat-input" rows="1" placeholder="Запрос, ссылка на файл из Хранилища или Ctrl+V..." class="w-full bg-transparent text-gray-200 resize-none outline-none py-3 px-2 max-h-[33vh] overflow-y-auto font-sans leading-relaxed"></textarea>
+
+                <button onclick="sendMessage()" id="send-btn" class="p-3 bg-green-700 text-black hover:bg-green-600 transition rounded-xl flex-shrink-0 font-black shadow-[0_0_15px_rgba(34,197,94,0.3)]">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path></svg>
+                </button>
+            </div>
+        </div>
+        {% endif %}
+    </section>
+
+    <!-- ПРАВАЯ ПАНЕЛЬ: НАСТРОЙКИ (Только для Админа Lvl 2) -->
+    {% if user.level == 2 %}
+    <aside id="right-panel" class="w-[320px] flex-shrink-0 border-l border-gray-800 bg-zinc-900/95 flex flex-col shadow-2xl transition-all duration-300">
+        <div class="p-4 border-b border-gray-800 bg-black/20 flex justify-between items-center">
+            <button onclick="togglePanel('right')" class="text-gray-500 hover:text-gray-300 transition-colors">▶</button>
+            <span class="font-bold uppercase tracking-widest text-[10px] text-gray-500">Run Settings</span>
+        </div>
+
+        <div class="p-4 space-y-6 overflow-y-auto">
+            <div class="space-y-2">
+                <label class="text-[10px] uppercase font-bold text-gray-500">Model Selector</label>
+                <div class="grid grid-cols-1 gap-2" id="model-selector">
+                    {% for i in range(4) %}
+                    <button onclick="selectModel('{{ config.dj_names[i] }}', this)" class="model-btn w-full text-left px-3 py-2 rounded-lg border {% if loop.first %}border-green-500 bg-green-900/20 text-white{% else %}border-gray-800 bg-zinc-800/50 text-gray-400{% endif %} hover:border-green-700 transition text-xs font-mono truncate">
+                        {{ config.dj_names[i] }}
+                    </button>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="space-y-2">
+                <label class="text-[10px] uppercase font-bold text-gray-500">API Allocation</label>
+                <div class="grid grid-cols-3 gap-2">
+                    <button id="api1-chat" onclick="toggleApi(1)" class="py-1 text-center border {% if config.templates[config.current_idx].api1 %}border-green-700 text-green-500 bg-green-900/10{% else %}border-gray-900 text-gray-800{% endif %} rounded text-[9px] font-bold uppercase transition">API 1</button>
+                    <button id="api2-chat" onclick="toggleApi(2)" class="py-1 text-center border {% if config.templates[config.current_idx].api2 %}border-green-700 text-green-500 bg-green-900/10{% else %}border-gray-900 text-gray-800{% endif %} rounded text-[9px] font-bold uppercase transition">API 2</button>
+                    <button id="api3-chat" onclick="toggleApi(3)" class="py-1 text-center border {% if config.templates[config.current_idx].api3 %}border-green-700 text-green-500 bg-green-900/10{% else %}border-gray-900 text-gray-800{% endif %} rounded text-[9px] font-bold uppercase transition">API 3</button>
+                </div>
+            </div>
+
+            <div class="space-y-2 flex-grow flex flex-col">
+                <label class="text-[10px] uppercase font-bold text-gray-500">System Instructions</label>
+                <textarea id="sys-prompt" class="w-full h-48 bg-black border border-gray-700 rounded-lg p-3 text-gray-300 text-xs resize-none outline-none focus:border-green-700 transition" placeholder="Optional tonality and core rules..."></textarea>
+            </div>
+        </div>
+    </aside>
+    {% endif %}
+
+</div>
+
+<script>
+    const userLevel = {{ user.level }};
+    function uuidv4() { return "10000000-1000-4000-8000-100000000000".replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16)); }
+    let currentSessionId = uuidv4();
+    let currentModel = "{{ config.dj_names[0] }}";
+    let msgCounter = 0;
+    let isThinking = false; // НОВОЕ: Переменная статуса
+
+    function togglePanel(side) {
+        const panel = document.getElementById(side + '-panel');
+        const openBtn = document.getElementById('btn-' + side + '-open');
+        if (!panel) return;
+        if (panel.classList.contains('hidden')) {
+            panel.classList.remove('hidden'); if (openBtn) openBtn.classList.add('hidden');
+        } else {
+            panel.classList.add('hidden'); if (openBtn) openBtn.classList.remove('hidden');
+        }
+    }
+
+    function selectModel(modelName, btnElement) {
+        if (userLevel < 2) return;
+        currentModel = modelName;
+        document.querySelectorAll('.model-btn').forEach(b => {
+            b.classList.remove('border-green-500', 'bg-green-900/20', 'text-white');
+            b.classList.add('border-gray-700', 'bg-zinc-800/50', 'text-gray-400');
+        });
+        btnElement.classList.add('border-green-500', 'bg-green-900/20', 'text-white');
+    }
+
+    const chatInput = document.getElementById('chat-input');
+    const ctrlEnterToggle = document.getElementById('ctrl-enter-toggle');
+    if (chatInput) {
+        chatInput.addEventListener('input', function() { this.style.height = 'auto'; this.style.height = (this.scrollHeight) + 'px'; });
+        chatInput.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') {
+                const useCtrl = ctrlEnterToggle ? ctrlEnterToggle.checked : false;
+                if ((useCtrl && e.ctrlKey) || (!useCtrl && !e.shiftKey)) {
+                    e.preventDefault(); sendMessage();
+                }
+            }
+        });
+    }
+
+// --- DRAG & DROP + PASTE (Только для Lvl 1 и 2) ---
+    const chatSection = document.getElementById('chat-section');
+    const dropOverlay = document.getElementById('drop-overlay');
+    const fileInput = document.getElementById('file-input');
+
+    if (chatSection && userLevel > 0) {
+        chatSection.addEventListener('dragover', (e) => { e.preventDefault(); dropOverlay.classList.remove('hidden'); });
+        chatSection.addEventListener('dragleave', (e) => { if (e.relatedTarget === null || !chatSection.contains(e.relatedTarget)) dropOverlay.classList.add('hidden'); });
+        chatSection.addEventListener('drop', (e) => {
+            e.preventDefault(); dropOverlay.classList.add('hidden');
+            fileInput.files = e.dataTransfer.files; updateFileBadge();
+        });
+    }
+
+    // Вставка из буфера (Ctrl+V)
+    window.addEventListener('paste', (e) => {
+        if (userLevel === 0) return;
+        const items = (e.clipboardData || e.originalEvent.clipboardData).items;
+        for (let item of items) {
+            if (item.kind === 'file') {
+                const file = item.getAsFile();
+                const dataTransfer = new DataTransfer();
+                dataTransfer.items.add(file);
+                fileInput.files = dataTransfer.files;
+                updateFileBadge();
+            }
+        }
+    });
+
+    function updateFileBadge() {
+        const badge = document.getElementById('file-badge');
+        if (!badge) return;
+        const countSpan = document.getElementById('file-count');
+        if (fileInput.files.length > 0) {
+            badge.classList.remove('hidden');
+            countSpan.innerText = fileInput.files.length;
+        } else badge.classList.add('hidden');
+    }
+
+    function clearFiles() {
+        if (fileInput) fileInput.value = '';
+        updateFileBadge();
+    }
+
+    // Изменение размера шрифта чата
+    const fontSlider = document.getElementById('font-slider');
+    const chatBox = document.getElementById('chat-box');
+    fontSlider.addEventListener('input', function() {
+        document.getElementById('zoom-val').innerText = this.value;
+        chatBox.style.fontSize = this.value + '%';
+    });
+
+    // --- ЛОГИКА ЧАТА (API) ---
+
+    // Отрисовка сообщения (w-full для расширения при скрытии панелей)
+    function appendMessage(role, text, isHistory = false) {
+        msgCounter++; const msgId = 'msg-' + msgCounter;
+        const div = document.createElement('div');
+        div.id = msgId; div.className = "flex gap-4 w-full px-4 mb-4 " + (role === 'user' ? "flex-row-reverse" : "flex-row");
+        const avatar = document.createElement('div');
+        avatar.className = "w-8 h-8 rounded flex-shrink-0 flex items-center justify-center font-bold text-xs " + (role === 'user' ? "bg-zinc-700 text-white" : "bg-green-700 text-black shadow-lg shadow-green-900/20");
+        avatar.innerText = role === 'user' ? "U" : "AI";
+        const bubble = document.createElement('div');
+        bubble.className = "px-4 py-3 rounded-2xl whitespace-pre-wrap leading-relaxed " + (role === 'user' ? "bg-zinc-800 text-gray-200 border border-zinc-700" : "bg-transparent text-gray-300 border border-gray-800");
+        bubble.innerText = text;
+        div.appendChild(avatar); div.appendChild(bubble);
+        chatBox.appendChild(div);
+        if (role === 'user') {
+            const dot = document.createElement('button'); dot.className = "w-2 h-2 rounded-full bg-green-900 hover:bg-green-500 transition";
+            dot.onclick = () => document.getElementById(msgId).scrollIntoView({behavior: "smooth", block: "center"});
+            document.getElementById('chat-timeline').appendChild(dot);
+        }
+        if (!isHistory) chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    // --- ЛОГИКА THINKING (ЖИВЫЕ СТАТУСЫ) ---
+    function showThinkingBubble() {
+        isThinking = true;
+        const div = document.createElement('div');
+        div.id = 'thinking-bubble';
+        div.className = "flex gap-4 w-full px-4 mb-4 opacity-70 animate-pulse";
+        div.innerHTML = `<div class="w-8 h-8 rounded bg-zinc-800 flex items-center justify-center text-green-500 font-bold text-[8px]">...</div>
+                         <div class="px-4 py-3 rounded-2xl border border-dashed border-gray-700 text-gray-500 italic text-[11px] font-mono" id="thinking-text">Инициализация квантового ядра...</div>`;
+        chatBox.appendChild(div);
+        chatBox.scrollTop = chatBox.scrollHeight;
+        pollThinkingStatus();
+    }
+
+    function removeThinkingBubble() {
+        isThinking = false;
+        document.getElementById('thinking-bubble')?.remove();
+    }
+
+    async function pollThinkingStatus() {
+        if (!isThinking) return;
+        try {
+            const res = await fetch(`/api/ai-chat/status/${currentSessionId}`);
+            const data = await res.json();
+            const textEl = document.getElementById('thinking-text');
+            if (textEl) textEl.innerText = data.status;
+            setTimeout(pollThinkingStatus, 1500);
+        } catch(e) {}
+    }
+
+    // --- ОТПРАВКА ---
+    async function sendMessage() {
+        if (userLevel === 0) return;
+        const text = chatInput.value.trim();
+        const files = fileInput ? fileInput.files : [];
+        if (!text && files.length === 0) return;
+
+        appendMessage('user', text + (files.length > 0 ? `\n[Вложений: ${files.length}]` : ""));
+        showThinkingBubble();
+
+        const formData = new FormData();
+        formData.append('session_id', currentSessionId);
+        formData.append('text', text);
+        formData.append('model', currentModel);
+        formData.append('sys_prompt', document.getElementById('sys-prompt')?.value || "");
+        for (let i = 0; i < files.length; i++) formData.append('files', files[i]);
+
+        chatInput.value = ''; chatInput.style.height = 'auto'; // ВВОД НЕ БЛОКИРУЕМ
+        if (fileInput) fileInput.value = '';
+        document.getElementById('file-badge')?.classList.add('hidden');
+
+        try {
+            const res = await fetch('/api/ai-chat/send', { method: 'POST', body: formData });
+            const data = await res.json();
+            removeThinkingBubble();
+            if (data.status === 'ok') appendMessage('model', data.reply);
+            else appendMessage('model', '❌ ОШИБКА: ' + data.error);
+        } catch (e) { removeThinkingBubble(); appendMessage('model', '❌ СВЯЗЬ ПОТЕРЯНА'); }
+        loadSessions();
+    }
+
+    // --- СЕССИИ И ИСТОРИЯ ---
+    async function loadSessions() {
+        const res = await fetch('/api/ai-chat/sessions');
+        const data = await res.json();
+        const list = document.getElementById('sessions-list'); list.innerHTML = '';
+        if (data.sessions) data.sessions.forEach(s => {
+            const btn = document.createElement('button'); btn.className = "w-full text-left p-2 rounded hover:bg-zinc-800 transition text-xs truncate mb-1 border border-transparent";
+            btn.innerHTML = `<div class="text-[9px] text-green-700 font-mono">${s.last_time}</div><div class="text-gray-400">...${s.session_id.slice(-6)}</div>`;
+            btn.onclick = () => loadHistory(s.session_id); list.appendChild(btn);
+        });
+    }
+
+    async function loadHistory(sid) {
+        currentSessionId = sid; chatBox.innerHTML = ''; document.getElementById('chat-timeline').innerHTML = ''; msgCounter = 0;
+        const res = await fetch(`/api/ai-chat/history/${sid}`);
+        const data = await res.json();
+        if (data.history) data.history.forEach(m => appendMessage(m.role, m.content, true));
+        chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    function startNewChat() { 
+        if (userLevel === 0) return;
+        currentSessionId = uuidv4(); 
+        chatBox.innerHTML = '<div class="text-center text-gray-700 mt-20 font-mono text-[9px] uppercase tracking-[0.5em] opacity-30 italic">New Session Started</div>'; 
+        document.getElementById('chat-timeline').innerHTML = ''; 
+    }
+
+    // --- ПЕРЕКЛЮЧЕНИЕ API (СОХРАНЕНИЕ ВСЕГО КОНФИГА) ---
+    async function toggleApi(num) {
+        if (userLevel < 2) return;
+        const btn = document.getElementById(`api${num}-chat`);
+        btn.classList.toggle('border-green-700'); btn.classList.toggle('text-green-500'); btn.classList.toggle('bg-green-900/10');
+        btn.classList.toggle('border-gray-900'); btn.classList.toggle('text-gray-800');
+        const data = {
+            name: "{{ config.templates[config.current_idx].name }}", active_coin: "{{ config.templates[config.current_idx].active_coin }}",
+            depth_mn: {{ config.templates[config.current_idx].depth_mn }}, depth_w1: {{ config.templates[config.current_idx].depth_w1 }},
+            depth_d1: {{ config.templates[config.current_idx].depth_d1 }}, depth_h4: {{ config.templates[config.current_idx].depth_h4 }},
+            timers: {{ config.templates[config.current_idx].timers | tojson }}, timers_active: {{ config.templates[config.current_idx].timers_active | tojson }},
+            api1: document.getElementById('api1-chat').classList.contains('text-green-500'),
+            api2: document.getElementById('api2-chat').classList.contains('text-green-500'),
+            api3: document.getElementById('api3-chat').classList.contains('text-green-500'),
+            prompt_text: document.getElementById('sys-prompt')?.value || "{{ config.templates[config.current_idx].prompt | safe }}",
+            scalp_prompt: `{{ config.templates[config.current_idx].scalp_prompt | safe }}`,
+            trade_strategy: "{{ config.templates[config.current_idx].trade_strategy }}",
+            leverage: {{ config.templates[config.current_idx].leverage or 3 }}, 
+            scan_limit: {{ config.templates[config.current_idx].scan_limit or 150 }},
+            scan_history_depth: {{ config.templates[config.current_idx].scan_history_depth or 120 }}, 
+            verify_pause: {{ config.templates[config.current_idx].verify_pause or 15 }},
+            min_bet: {{ config.templates[config.current_idx].min_bet or 0.1 }}, max_bet: {{ config.templates[config.current_idx].max_bet or 1.0 }},
+            min_interval: {{ config.templates[config.current_idx].min_interval or 2 }}, max_interval: {{ config.templates[config.current_idx].max_interval or 5 }},
+            min_conf: {{ config.templates[config.current_idx].min_conf or 7 }}, max_slippage: {{ config.templates[config.current_idx].max_slippage or 0.05 }}
+        };
+        await fetch('/api/save-full-config', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data) });
+    }
+
+    window.onload = loadSessions;
+</script>
+{% endblock %}
+

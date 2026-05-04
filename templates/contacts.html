@@ -1,0 +1,77 @@
+<!-- /root/web/templates/contacts.html -->
+{% extends "base.html" %}
+{% block content %}
+<div class="max-w-5xl mx-auto space-y-12 py-6 animate-fade-in">
+    
+    <!-- Основной блок -->
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-8 items-center bg-zinc-900/30 p-8 rounded-3xl border border-gray-800">
+        <div class="md:col-span-1">
+            <!-- Твое фото -->
+            <div class="w-56 h-56 rounded-2xl overflow-hidden border-2 border-green-900/50 shadow-2xl mx-auto">
+                <img src="/static/me.jpg" alt="Ярослав Тимощук" class="w-full h-full object-cover grayscale hover:grayscale-0 transition-all duration-700">
+            </div>
+        </div>
+        
+        <div class="md:col-span-2 space-y-4 text-center md:text-left">
+            <h2 class="text-4xl font-black uppercase tracking-tighter">
+                {% if lang == 'ru' %}Ярослав Тимощук{% else %}Yaroslav Timoshchuk{% endif %}
+            </h2>
+            <div class="text-green-700 font-bold uppercase tracking-[0.2em] text-sm">
+                {% if lang == 'ru' %}Разработчик ИИ-систем и Веб-приложений{% else %}AI & Web Systems Developer{% endif %}
+            </div>
+            
+            <p class="text-gray-400 leading-relaxed text-sm max-w-xl">
+                {% if lang == 'ru' %}
+                Создаю автономные аналитические системы на базе каскадов нейросетей для поиска экстремумов в данных. Мой приоритет — прозрачность алгоритмов и технологическая независимость.
+                {% else %}
+                Building autonomous AI-driven systems to detect data extrema. Focused on algorithmic transparency and technological independence.
+                {% endif %}
+            </p>
+
+            <!-- Девиз в стиле Toyota -->
+            <div class="pt-4">
+                <span class="bg-green-900/20 text-green-500 px-4 py-2 rounded-full text-xs font-black uppercase tracking-widest border border-green-800">
+                    {% if lang == 'ru' %}Чудеса случаются{% else %}Miracles happen{% endif %}
+                </span>
+            </div>
+        </div>
+    </section>
+
+    <!-- Сетка связи -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 px-2">
+        <!-- Telegram -->
+        <a href="https://t.me/Yar4i4" target="_blank" class="slate-card p-6 rounded-2xl hover:border-green-700 transition group">
+            <div class="text-2xl mb-2">✈️</div>
+            <div class="text-[10px] uppercase text-gray-500 font-bold mb-1">Telegram</div>
+            <div class="text-sm font-bold text-gray-300">@Yar4i4</div>
+        </a>
+
+        <!-- Мессенджеры -->
+        <a href="https://wa.me/79967804711" target="_blank" class="slate-card p-6 rounded-2xl hover:border-green-700 transition group">
+            <div class="text-2xl mb-2">📱</div>
+            <div class="text-[10px] uppercase text-gray-500 font-bold mb-1">WhatsApp / Viber</div>
+            <div class="text-sm font-bold text-gray-300">+7 996 780-47-11</div>
+        </a>
+
+        <!-- Почта -->
+        <a href="mailto:ya.timoshchuk@gmail.com" class="slate-card p-6 rounded-2xl hover:border-green-700 transition group">
+            <div class="text-2xl mb-2">✉️</div>
+            <div class="text-[10px] uppercase text-gray-500 font-bold mb-1">Gmail</div>
+            <div class="text-sm font-bold text-gray-300">ya.timoshchuk@gmail.com</div>
+        </a>
+
+        <!-- GitHub -->
+        <a href="https://github.com/Yar4i4" target="_blank" class="slate-card p-6 rounded-2xl hover:border-green-700 transition group">
+            <div class="text-2xl mb-2">📂</div>
+            <div class="text-[10px] uppercase text-gray-500 font-bold mb-1">GitHub</div>
+            <div class="text-sm font-bold text-gray-300">Source Code</div>
+        </a>
+    </section>
+
+</div>
+
+<style>
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .animate-fade-in { animation: fadeIn 0.8s ease-out; }
+</style>
+{% endblock %}

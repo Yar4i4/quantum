@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="max-w-4xl mx-auto space-y-8">
+    <div class="flex justify-between items-end border-b border-gray-800 pb-4">
+        <h2 class="text-3xl font-bold uppercase tracking-tighter">Market Intelligence</h2>
+        <a href="/admin-login" class="text-xs text-gray-600 hover:text-green-700">Вход для аналитика</a>
+    </div>
+
+    {% if reports %}
+        {% for r in reports %}
+        <div class="slate-card p-6 rounded-xl space-y-4">
+            <div class="flex justify-between text-xs text-green-600 font-mono">
+                <span>TARGET: {{ r[1] }}</span>
+                <span>DATE: {{ r[2] }}</span>
+            </div>
+            <div class="prose prose-invert max-w-none text-gray-300 whitespace-pre-wrap text-sm leading-relaxed">
+                {{ r[3] }}
+            </div>
+        </div>
+        {% endfor %}
+    {% else %}
+        <div class="text-center py-20 text-gray-600 italic">
+            Ожидание следующего эфира Бюро...
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

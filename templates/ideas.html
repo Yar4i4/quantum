@@ -1,0 +1,55 @@
+<!-- /root/web/templates/ideas.html -->
+{% extends "base.html" %}
+{% block content %}
+<div class="max-w-4xl mx-auto space-y-16 py-10 animate-fade-in">
+    
+    <!-- Заголовок раздела -->
+    <header class="text-center space-y-4">
+        <h2 class="text-4xl font-black uppercase tracking-tighter">{{ s.ideas }}</h2>
+        <div class="w-16 h-1 bg-green-700 mx-auto"></div>
+    </header>
+
+    <!-- Лента записей -->
+    <div class="space-y-12">
+        
+        <!-- Запись 1 -->
+        <article class="slate-card p-8 rounded-2xl border-l-4 border-l-green-800">
+            <div class="flex items-center space-x-4 mb-4">
+                <span class="text-[10px] font-mono text-green-700">2026-02-25</span>
+                <span class="text-[10px] uppercase tracking-widest bg-zinc-800 px-2 py-0.5 rounded text-gray-400">AI Vision</span>
+            </div>
+            <h3 class="text-xl font-bold uppercase mb-4 tracking-tight">Будущее децентрализованного интеллекта</h3>
+            <p class="text-gray-400 leading-relaxed text-sm">
+                Мы входим в эпоху, когда нейросети перестают быть просто чат-ботами и становятся автономными агентами, принимающими решения в реальном времени. Мой проект Квантового Бюро — это лишь первый шаг к созданию независимой системы финансовой дедукции...
+            </p>
+            <div class="mt-6">
+                <a href="#" class="text-[10px] font-bold uppercase text-green-600 hover:text-green-500 transition">Читать полностью →</a>
+            </div>
+        </article>
+
+        <!-- Запись 2 -->
+        <article class="slate-card p-8 rounded-2xl opacity-60">
+            <div class="flex items-center space-x-4 mb-4">
+                <span class="text-[10px] font-mono text-gray-600">2026-01-15</span>
+                <span class="text-[10px] uppercase tracking-widest bg-zinc-800 px-2 py-0.5 rounded text-gray-500">Infrastructure</span>
+            </div>
+            <h3 class="text-xl font-bold uppercase mb-4 tracking-tight text-gray-500">Отказоустойчивость в условиях блокировок</h3>
+            <p class="text-gray-500 leading-relaxed text-sm italic">
+                Анализ архитектуры веб-терминалов, способных работать автономно от внешних платформ коммуникации...
+            </p>
+        </article>
+
+    </div>
+
+    <!-- Заглушка для пустого состояния -->
+    <div class="text-center py-10 border-t border-gray-900">
+        <p class="text-[10px] uppercase tracking-[0.3em] text-gray-600">Архив пополняется по мере глубокого анализа...</p>
+    </div>
+
+</div>
+
+<style>
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .animate-fade-in { animation: fadeIn 0.6s ease-out forwards; }
+</style>
+{% endblock %}

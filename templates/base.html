@@ -1,0 +1,95 @@
+<!-- /root/web/templates/base.html -->
+<!DOCTYPE html>
+<html lang="{{ lang }}" class="{{ 'dark' if theme == 'dark' else '' }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ s.title }}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root { --sage: #556b2f; --slate-dark: #1a1c1a; --slate-light: #f3f4f6; }
+        .dark body { background-color: var(--slate-dark); color: #d1d5db; }
+        body { background-color: var(--slate-light); color: #1f2937; transition: all 0.3s ease; }
+        .nav-link { position: relative; padding-bottom: 2px; }
+        .nav-link::after { content: ''; position: absolute; width: 0; height: 2px; bottom: 0; left: 0; background-color: var(--sage); transition: width 0.3s; }
+        .nav-link:hover::after { width: 100%; }
+        .dropdown:hover .dropdown-menu { display: block; }
+    </style>
+</head>
+<body class="font-sans min-h-screen flex flex-col opacity-0 animate-fade-in transition-opacity duration-500">
+    <header class="sticky top-0 z-50 w-full backdrop-blur-lg bg-opacity-80 border-b border-gray-800 p-4">
+        <div class="max-w-7xl mx-auto flex justify-between items-center">
+            <a href="/" class="text-2xl font-black tracking-tighter uppercase flex items-center">
+                <span class="text-green-700 mr-1">Q</span>uantum <span class="text-green-700 ml-2">I</span>ntel
+            </a>
+            
+            <nav class="hidden md:flex space-x-8 font-bold uppercase text-[11px] tracking-[0.2em]">
+                <a href="/" class="nav-link hover:text-green-600 transition">{{ s.home }}</a>
+                
+                <div class="relative dropdown">
+                    <button class="nav-link hover:text-green-600 transition uppercase">{{ s.projects }} ▾</button>
+                    <div class="dropdown-menu absolute hidden pt-4 w-64 -left-4">
+                        <div class="bg-zinc-900 border border-gray-800 shadow-2xl rounded-xl overflow-hidden">
+                            <a href="/projects/crypto-analyst" class="block px-5 py-3 hover:bg-zinc-800 text-green-600 transition flex items-center">
+                                <span class="mr-3 opacity-50">🦅</span> {{ s.p_crypto }}
+                            </a>
+                            <a href="/projects/cloud?path=/temp" class="block px-5 py-3 hover:bg-zinc-800 text-blue-400 font-black transition border-y border-gray-800/50 flex items-center">
+                                <span class="mr-3 opacity-70">📦</span> {{ s.p_cloud }}
+                            </a>
+                            <a href="/projects/cloud?path=/system/index" class="block px-5 py-3 hover:bg-zinc-800 text-blue-200 font-black transition border-b border-gray-800/50 flex items-center">
+                                <span class="mr-3 opacity-70">💎</span> {{ s.p_index }}
+                            </a>
+                            <a href="/projects/ai-chat" class="block px-5 py-3 hover:bg-zinc-800 text-purple-400 font-black transition border-b border-gray-800/50 flex items-center">
+                                <span class="mr-3 opacity-70">✨</span> {{ s.p_chat }}
+                            </a>
+                            <a href="/projects/resource-control" class="block px-5 py-3 hover:bg-zinc-800 text-gray-500 transition flex items-center">
+                                <span class="mr-3 opacity-30">📊</span> {{ s.p_resource }}
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <a href="/ideas" class="nav-link hover:text-green-600 transition">{{ s.ideas }}</a>
+                <a href="/contacts" class="nav-link hover:text-green-600 transition">{{ s.contacts }}</a>
+            </nav>
+
+            <div class="flex items-center space-x-6">
+                <!-- AUTH UI -->
+                {% if user and user.level > 0 %}
+                    <div class="flex items-center space-x-3 border-r border-gray-800 pr-4 mr-2">
+                        <span class="text-[9px] font-mono text-gray-500 uppercase">Lvl {{ user.level }}</span>
+                        <span class="text-[10px] font-black text-green-600 uppercase tracking-tighter">{{ user.name }}</span>
+                        <a href="/logout" class="text-[14px] hover:scale-110 transition" title="Logout">🚪</a>
+                    </div>
+                {% else %}
+                    <a href="/login" class="text-[10px] font-black bg-white text-black px-4 py-1.5 rounded-full hover:bg-green-500 transition uppercase tracking-widest">Login</a>
+                {% endif %}
+
+                <a href="/set-lang/{{ 'en' if lang == 'ru' else 'ru' }}" class="text-[10px] font-bold border border-gray-700 px-3 py-1 rounded-full hover:bg-green-900 transition">
+                    {{ s.lang_btn }}
+                </a>
+                <button onclick="location.href='/set-theme/{{ 'light' if theme == 'dark' else 'dark' }}'" class="text-xl hover:scale-110 transition">
+                    {{ s.theme_btn }}
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-grow">
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="border-t border-gray-800 p-10 text-center">
+        <div class="max-w-7xl mx-auto">
+            <p class="text-[10px] text-gray-500 uppercase tracking-[0.4em] mb-2">{{ s.footer }}</p>
+            <div class="text-[9px] text-gray-600">Built on FastAPI & Gemini 1.5 Pro — Secure Memory Activated</div>
+        </div>
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            document.body.classList.remove('opacity-0');
+        });
+    </script>
+</body>
+</html>

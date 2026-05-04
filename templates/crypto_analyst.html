@@ -1,0 +1,399 @@
+<!-- /root/web/templates/crypto_analyst.html -->
+{% extends "base.html" %}
+{% block content %}
+<div class="fixed inset-0 top-[65px] flex overflow-hidden font-sans antialiased text-[11px]">
+
+    <!-- ЛЕВАЯ ПАНЕЛЬ: ИСТОРИЯ (Доступна Lvl 1 и 2) -->
+    {% if user.level > 0 %}
+    <aside id="left-panel" class="w-64 flex-shrink-0 border-r border-gray-800 bg-zinc-900/50 backdrop-blur-md flex flex-col transition-all duration-300">
+        <div class="p-4 border-b border-gray-800 flex justify-between items-center bg-black/20">
+            <span class="font-bold uppercase tracking-widest text-[9px] text-gray-500">History Log</span>
+            <button onclick="togglePanel('left')" class="text-gray-500 hover:text-gray-300 transition-colors">◀</button>
+        </div>
+        
+        <div class="flex-grow overflow-y-auto p-2 space-y-1">
+            {% if history %}
+                {% for r in history %}
+                <div onclick="document.getElementById('report-text').innerText = this.getAttribute('data-content'); viewingHistory = true; document.getElementById('btn-resume-live').classList.remove('hidden');" 
+                     data-content="{{ r.content }}"
+                     class="p-3 rounded-lg hover:bg-zinc-800 cursor-pointer border border-transparent hover:border-green-900/30 transition group">
+                    <div class="text-[9px] text-green-700 font-mono mb-1">{{ r.date }}</div>
+                    <div class="text-[11px] font-bold truncate uppercase tracking-tighter">{{ r.symbol }} Report</div>
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="text-center text-gray-700 mt-10 uppercase opacity-30">Нет данных</div>
+            {% endif %}
+        </div>
+
+        <div class="p-4 border-t border-gray-800 bg-zinc-950/50">
+            <div class="flex justify-between items-center mb-2">
+                <span class="text-[9px] uppercase font-bold text-gray-500 tracking-widest">Text Scale</span>
+                <span class="text-[9px] text-green-700 font-mono"><span id="zoom-val">100</span>%</span>
+            </div>
+            <input type="range" min="80" max="300" value="100" oninput="document.getElementById('report-text').style.fontSize = this.value + '%'; document.getElementById('zoom-val').innerText = this.value" class="w-full h-1 bg-gray-800 rounded-lg appearance-none cursor-pointer accent-green-700">
+        </div>
+    </aside>
+    {% endif %}
+
+    <!-- ЦЕНТР: МАСТЕР-ОТЧЕТ -->
+    <section class="flex-grow flex flex-col bg-black relative">
+        <div class="h-12 border-b border-gray-800 flex items-center justify-between px-4 bg-zinc-900/30">
+            <div class="flex items-center space-x-4">
+                {% if user.level > 0 %}
+                <button id="btn-left-open" onclick="togglePanel('left')" class="hidden text-gray-500 hover:text-white">📜</button>
+                {% endif %}
+                <h2 id="center-title" class="font-black uppercase tracking-tighter text-green-700">Live Analysis Output</h2>
+                {% if user.level == 2 %}
+                <button id="btn-resume-live" onclick="viewingHistory = false; this.classList.add('hidden'); document.getElementById('report-text').innerText = '>>> Ожидание свежих данных...';" class="hidden ml-4 text-[9px] bg-red-900/50 text-red-500 px-2 py-1 rounded font-bold uppercase animate-pulse">▶ Live Log</button>
+                {% endif %}
+            </div>
+            <div id="status-indicator" class="text-[9px] text-gray-600 font-mono uppercase">
+                {% if user.level == 0 %}Guest: Read Only Mode{% else %}System Idle{% endif %}
+            </div>
+            <div class="flex items-center space-x-4">
+                <button id="copy-btn" onclick="navigator.clipboard.writeText(document.getElementById('report-text').innerText); alert('Copied')" class="text-[10px] border border-gray-700 px-3 py-1 rounded hover:bg-gray-800 uppercase">Copy</button>
+                {% if user.level == 2 %}
+                <button id="btn-right-open" onclick="togglePanel('right')" class="hidden text-gray-500 hover:text-white">⚙️</button>
+                {% endif %}
+            </div>
+        </div>
+
+        <div id="report-container" class="flex-grow overflow-y-auto p-6 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-zinc-900/20 to-black">
+            <div id="report-text" class="w-full whitespace-pre-wrap leading-relaxed text-gray-300 text-[14px] px-2 text-justify">
+                {% if history %}{{ history[0].content }}{% else %}Система готова к приему данных.{% endif %}
+            </div>
+        </div>
+    </section>
+
+    <!-- ПРАВАЯ ПАНЕЛЬ (Только для Админа Lvl 2) -->
+    {% if user.level == 2 %}
+    {% set curr = config.templates[config.current_idx] %}
+    <aside id="right-panel" class="w-[380px] flex-shrink-0 border-l border-gray-800 bg-zinc-900/95 flex flex-col shadow-2xl transition-all duration-300">
+        
+        <div class="p-4 border-b border-gray-800 flex justify-between items-center bg-black/20">
+            <button onclick="togglePanel('right')" class="text-gray-500 hover:text-gray-300 transition-colors">▶</button>
+            <span class="font-bold uppercase tracking-widest text-[9px] text-gray-500">System Control</span>
+        </div>
+
+        {% if balance %}
+        <div class="p-4 bg-black/40 border-b border-gray-800 grid grid-cols-3 gap-2 text-center">
+            <div class="space-y-1"><div class="text-[8px] uppercase text-gray-500">Equity</div><div id="bal-total" class="text-green-600 font-bold">${{ balance.total }}</div></div>
+            <div class="space-y-1 border-x border-gray-800"><div class="text-[8px] uppercase text-gray-500">Avail</div><div id="bal-avail" class="text-gray-300 font-bold">${{ balance.available }}</div></div>
+            <div class="space-y-1"><div class="text-[8px] uppercase text-gray-500">Margin</div><div id="bal-margin" class="text-red-900 font-bold">${{ balance.margin }}</div></div>
+        </div>
+        {% endif %}
+
+        <div class="flex border-b border-gray-800 bg-black/40">
+            <button onclick="switchTab('analyst')" id="tab-btn-analyst" class="flex-grow py-3 text-[9px] font-black uppercase tracking-tighter border-b-2 border-green-700 text-green-500">Аналитик</button>
+            <button onclick="switchTab('micro')" id="tab-btn-micro" class="flex-grow py-3 text-[9px] font-black uppercase tracking-tighter border-b-2 border-transparent text-gray-500">Микроторг</button>
+            <button onclick="switchTab('reserve')" id="tab-btn-reserve" class="flex-grow py-3 text-[9px] font-black uppercase tracking-tighter border-b-2 border-transparent text-gray-500">Резерв</button>
+        </div>
+        <div class="flex-grow overflow-y-auto p-4">
+            <!-- ГЛОБАЛЬНЫЙ БЛОК (API И DJ ВНУТРИ) -->
+            <div class="space-y-3 bg-black/10 p-2 rounded border border-gray-800">
+                <div class="grid grid-cols-4 gap-1">{% for i in range(4) %}<div class="flex flex-col items-center"><div class="w-full py-1 text-center bg-zinc-800 rounded text-[8px] font-bold border border-green-900 text-green-500">ДЖ{{i+1}}</div><div class="text-[7px] text-gray-600 truncate mt-1 font-mono w-full text-center">{{ config.dj_names[i] }}</div></div>{% endfor %}</div>
+                <div class="grid grid-cols-3 gap-2">
+                    <button id="api1-a" onclick="this.classList.toggle('text-green-500'); this.classList.toggle('border-green-700');" class="py-1 border {% if curr.api1 %}border-green-700 text-green-500{% else %}border-gray-800 text-gray-600{% endif %} rounded text-[8px] font-bold uppercase">API 1</button>
+                    <button id="api2-a" onclick="this.classList.toggle('text-green-500'); this.classList.toggle('border-green-700');" class="py-1 border {% if curr.api2 %}border-green-700 text-green-500{% else %}border-gray-800 text-gray-600{% endif %} rounded text-[8px] font-bold uppercase">API 2</button>
+                    <button id="api3-a" onclick="this.classList.toggle('text-green-500'); this.classList.toggle('border-green-700');" class="py-1 border {% if curr.api3 %}border-green-700 text-green-500{% else %}border-gray-800 text-gray-600{% endif %} rounded text-[8px] font-bold uppercase">API 3</button>
+                </div>
+            </div>
+            <!-- ВКЛАДКА 1: АНАЛИТИК -->
+            <div id="tab-analyst" class="space-y-5">
+                <div class="grid grid-cols-4 gap-1">
+                    {% for i in range(4) %}<div class="flex flex-col items-center bg-black/30 p-1 border border-gray-800 rounded"><input type="text" id="t-{{i}}" value="{{ curr.timers[i] }}" class="w-full bg-transparent text-center font-mono text-green-600 outline-none text-[9px]"><input type="checkbox" id="ta-{{i}}" {% if curr.timers_active[i] %}checked{% endif %} class="mt-1 accent-green-700"></div>{% endfor %}
+                </div>
+                <div class="grid grid-cols-4 gap-2">
+                    {% for k in['mn', 'w1', 'd1', 'h4'] %}<div class="bg-black/30 p-2 border border-gray-800 rounded text-center"><div class="text-[8px] text-gray-600 uppercase">{{k}}</div><input type="number" id="d-{{k}}" value="{{ curr['depth_'+k] }}" class="w-full bg-transparent text-center font-bold text-green-700 outline-none text-[10px]"></div>{% endfor %}
+                </div>
+                <div class="grid grid-cols-4 gap-1" id="coin-grid">{% for s in symbols %}<button onclick="selectCoin('{{ s }}')" id="btn-{{ s }}" class="py-2 rounded text-[9px] font-bold uppercase transition-all border {% if s == curr.active_coin %}bg-green-900/40 border-green-500 text-white{% else %}bg-black/20 border-gray-800 text-gray-500{% endif %}">{{ s.replace('USDT','') }}</button>{% endfor %}</div>
+                <div class="space-y-2 pt-2 border-t border-gray-800">
+                    <select id="template-select" onchange="switchTemplate(this.value)" class="w-full bg-black text-gray-300 text-[10px] border border-gray-800 p-2 rounded outline-none focus:border-green-900">{% for t in config.templates %}<option value="{{ loop.index0 }}" {% if loop.index0 == config.current_idx %}selected{% endif %}>{{ t.name }}</option>{% endfor %}</select>
+                    <input type="text" id="t-name" value="{{ curr.name }}" class="w-full bg-transparent border-b border-gray-800 text-[10px] text-gray-400 py-1 outline-none">
+                    <button onclick="openEditor('analytic')" class="w-full py-2 bg-zinc-800 text-gray-300 text-[9px] font-bold uppercase rounded border border-gray-700">📝 Править промпт Аналитика</button>
+                </div>
+            </div>
+
+            <!-- ВКЛАДКА 2: МИКРОТОРГ -->
+            <div id="tab-micro" class="hidden space-y-5">
+                <div class="space-y-1"><label class="text-[8px] uppercase text-gray-500">Лимит сканирования пар (10-430)</label><input type="number" id="m-scan-limit" value="{{ curr.scan_limit or 150 }}" class="w-full bg-black text-white border border-gray-800 p-2 rounded text-center text-[10px]"></div>
+                
+                <div class="grid grid-cols-3 gap-2">
+                    <div class="space-y-1"><label class="text-[8px] uppercase text-gray-500">Мин. USDT</label><input type="text" id="m-min-bet" value="{{ curr.min_bet }}" class="w-full bg-black text-white border border-gray-800 p-2 rounded text-center text-[10px]"></div>
+                    <div class="space-y-1"><label class="text-[8px] uppercase text-gray-500">Макс. USDT</label><input type="text" id="m-max-bet" value="{{ curr.max_bet }}" class="w-full bg-black text-white border border-gray-800 p-2 rounded text-center text-[10px]"></div>
+                    <div class="space-y-1"><label class="text-[8px] uppercase text-gray-500">Плечо</label><input type="number" id="m-leverage" value="{{ curr.leverage or 3 }}" class="w-full bg-black text-white border border-gray-800 p-2 rounded text-center text-[10px]"></div>
+                </div>
+
+                <div class="grid grid-cols-3 gap-2">
+                    <div class="space-y-1"><label class="text-[8px] uppercase text-gray-500">От (м)</label><input type="number" id="m-min-int" value="{{ curr.min_interval }}" class="w-full bg-black text-white border border-gray-800 p-2 rounded text-center text-[10px]"></div>
+                    <div class="space-y-1"><label class="text-[8px] uppercase text-gray-500">До (м)</label><input type="number" id="m-max-int" value="{{ curr.max_interval }}" class="w-full bg-black text-white border border-gray-800 p-2 rounded text-center text-[10px]"></div>
+                    <div class="space-y-1"><label class="text-[8px] uppercase text-gray-500">Пауза (с)</label><input type="number" id="m-verify-pause" value="{{ curr.verify_pause or 0 }}" class="w-full bg-black text-white border border-gray-800 p-2 rounded text-center text-[10px]"></div>
+                </div>
+
+                <div class="space-y-2">
+                    <label class="text-[8px] uppercase text-gray-500 block text-center">Выбор стратегии</label>
+                    <div class="grid grid-cols-3 gap-1">
+                        <button onclick="setStrategy('gold')" id="strat-gold" class="py-2 text-[9px] font-black uppercase rounded border {% if curr.trade_strategy == 'gold' %}bg-white text-black border-white{% else %}bg-black text-gray-500 border-gray-800{% endif %}">Золото</button>
+                        <button onclick="setStrategy('profit')" id="strat-profit" class="py-2 text-[9px] font-black uppercase rounded border {% if curr.trade_strategy == 'profit' %}bg-white text-black border-white{% else %}bg-black text-gray-500 border-gray-800{% endif %}">Доход</button>
+                        <button onclick="setStrategy('stable')" id="strat-stable" class="py-2 text-[9px] font-black uppercase rounded border {% if curr.trade_strategy == 'stable' %}bg-white text-black border-white{% else %}bg-black text-gray-500 border-gray-800{% endif %}">Стабильный</button>
+                    </div>
+                </div>
+                <button onclick="openEditor('scalp')" class="w-full py-2 bg-zinc-800 text-gray-300 text-[9px] font-bold uppercase rounded border border-gray-700">📝 Править промпт Скальпинга</button>
+                <button id="run-auto-btn" onclick="runAutoScalp()" class="w-full py-3 bg-red-700 text-white font-black uppercase text-[10px] rounded shadow-lg animate-pulse">🔥 Launch Auto-Scalp</button>
+            </div>
+
+            <div id="tab-reserve" class="hidden py-20 text-center text-gray-700 uppercase tracking-widest text-[9px]">Резервный модуль</div>
+
+            <!-- ОБЩИЕ ДЕЙСТВИЯ -->
+            <div class="space-y-2 pt-4 border-t border-gray-800">
+                <button onclick="runOscillatorScanner()" class="w-full py-2 mb-2 bg-zinc-800 text-green-600 text-[9px] font-bold uppercase rounded border border-green-900/30">📊 Скан Колебаний (Intraday)</button>
+                <button onclick="searchModels()" class="w-full py-2 bg-zinc-800 text-gray-400 text-[9px] font-bold uppercase rounded transition hover:bg-zinc-700">🔍 Global Model Search</button>
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="saveAll()" class="py-2 bg-blue-900/20 border border-blue-900 text-blue-500 text-[9px] font-black uppercase rounded transition hover:bg-blue-900/40">💾 Save All</button>
+                    <button id="run-btn" onclick="runNow()" class="py-2 bg-green-700 text-black text-[9px] font-black uppercase rounded transition hover:bg-green-600 shadow-lg">🚀 Run Analysis</button>
+                </div>
+            </div>
+        </div>
+    </aside>
+    {% endif %}
+</div>
+
+<script>
+    const userLevel = {{ user.level }};
+    let activeCoin = "{{ curr.active_coin if user.level == 2 else 'BTCUSDT' }}";
+    let currentStrategy = "{{ curr.trade_strategy if user.level == 2 else 'gold' }}";
+    let isTradeActive = {{ 'true' if is_trade_active else 'false' }};
+    let editingType = null;
+    let viewingHistory = false;
+    let scalpPromptStorage = `{{ curr.scalp_prompt|safe }}`.trim() || "ДЕЙСТВУЙ КАК КВАНТОВЫЙ HFT-АЛГОРИТМ...";
+    let analyticPromptStorage = `{{ curr.prompt|safe }}`;
+
+    function switchTab(name) {
+        if (userLevel < 2) return;
+        localStorage.setItem('activeTab', name);
+        ['analyst', 'micro', 'reserve'].forEach(t => {
+            const tab = document.getElementById('tab-' + t);
+            const btn = document.getElementById('tab-btn-' + t);
+            if(tab) tab.classList.add('hidden');
+            if(btn) {
+                btn.classList.remove('border-green-700', 'text-green-500');
+                btn.classList.add('text-gray-500', 'border-transparent');
+            }
+        });
+        const activeTab = document.getElementById('tab-' + name);
+        const activeBtn = document.getElementById('tab-btn-' + name);
+        if(activeTab) activeTab.classList.remove('hidden');
+        if(activeBtn) {
+            activeBtn.classList.add('border-green-700', 'text-green-500');
+            activeBtn.classList.replace('border-transparent', 'border-green-700');
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        if (userLevel === 2) {
+            const savedTab = localStorage.getItem('activeTab') || 'analyst';
+            switchTab(savedTab);
+        }
+    });
+        function openEditor(type) {
+        if (userLevel < 2) return; // Защита редактора
+        editingType = type;
+        document.getElementById('report-text').classList.add('hidden');
+        document.getElementById('main-editor').classList.remove('hidden');
+        document.getElementById('editor-tools').classList.remove('hidden');
+        document.getElementById('copy-btn').classList.add('hidden');
+        document.getElementById('center-title').innerText = type === 'scalp' ? 'PROMPT EDITOR: SCALPING' : 'PROMPT EDITOR: ANALYSIS';
+        document.getElementById('main-editor').value = type === 'scalp' ? scalpPromptStorage : analyticPromptStorage;
+    }
+
+    function hideEditor() {
+        document.getElementById('report-text').classList.remove('hidden');
+        document.getElementById('main-editor').classList.add('hidden');
+        document.getElementById('editor-tools').classList.add('hidden');
+        document.getElementById('copy-btn').classList.remove('hidden');
+        document.getElementById('center-title').innerText = 'Live Analysis Output';
+        editingType = null;
+    }
+
+    function saveEditor() {
+        if (userLevel < 2) return;
+        const text = document.getElementById('main-editor').value;
+        if (editingType === 'scalp') scalpPromptStorage = text;
+        else analyticPromptStorage = text;
+        alert("Обновлено в памяти. Нажмите Save All для записи на диск.");
+        hideEditor();
+    }
+
+    function setStrategy(s) {
+        if (userLevel < 2) return;
+        ['gold', 'profit', 'stable'].forEach(id => {
+            document.getElementById('strat-' + id).className = "py-2 text-[9px] font-black uppercase rounded border bg-black text-gray-500 border-gray-800";
+        });
+        document.getElementById('strat-' + s).className = "py-2 text-[9px] font-black uppercase rounded border bg-white text-black border-white";
+        currentStrategy = s;
+    }
+
+    function togglePanel(side) {
+        const panel = document.getElementById(side + '-panel');
+        const openBtn = document.getElementById('btn-' + side + '-open');
+        if (!panel) return;
+        if (panel.classList.contains('hidden')) {
+            panel.classList.remove('hidden');
+            if (openBtn) openBtn.classList.add('hidden');
+        } else {
+            panel.classList.add('hidden');
+            if (openBtn) openBtn.classList.remove('hidden');
+        }
+    }
+
+    function selectCoin(symbol) {
+        if (userLevel < 2) return;
+        document.querySelectorAll('#coin-grid button').forEach(btn => {
+            btn.classList.remove('bg-green-900/40', 'border-green-500', 'text-white');
+            btn.classList.add('bg-black/20', 'border-gray-800', 'text-gray-500');
+        });
+        const btn = document.getElementById('btn-' + symbol);
+        if (btn) {
+            btn.classList.add('bg-green-900/40', 'border-green-500', 'text-white');
+            activeCoin = symbol;
+        }
+    }
+
+    function updateStatus(text, color = "text-gray-600") {
+        const el = document.getElementById('status-indicator');
+        if (el) { el.innerText = text; el.className = `text-[9px] font-mono uppercase animate-pulse ${color}`; }
+    }
+
+    async function fetchTradeLogs() {
+        if (!isTradeActive || viewingHistory || userLevel < 2) return;
+        try {
+            const res = await fetch('/api/trade/logs');
+            const data = await res.json();
+            document.getElementById('report-text').innerText = data.logs;
+        } catch(e) {}
+    }
+
+    async function runAutoScalp() {
+        if (userLevel < 2) return;
+        const btn = document.getElementById('run-auto-btn');
+        const res = await fetch('/api/trade/toggle', {method: 'POST'});
+        const data = await res.json();
+        isTradeActive = data.active;
+        if (isTradeActive) {
+            viewingHistory = false; document.getElementById('btn-resume-live').classList.add('hidden');
+            btn.innerText = "🛑 ОСТАНОВИТЬ АВТО-ТОРГ";
+            btn.classList.replace('bg-red-700', 'bg-orange-600');
+            updateStatus("AUTO-SCALP ACTIVE", "text-red-500");
+        } else {
+            btn.innerText = "🔥 ЗАПУСТИТЬ AUTO-SCALP";
+            btn.classList.replace('bg-orange-600', 'bg-red-700');
+            updateStatus("System Idle");
+        }
+    }
+
+    async function saveAll() {
+        if (userLevel < 2) return;
+        updateStatus("Saving...");
+        const parseNum = (id) => parseFloat(document.getElementById(id).value.toString().replace(',', '.'));
+        const data = {
+            name: document.getElementById('t-name').value, active_coin: activeCoin,
+            depth_mn: parseInt(document.getElementById('d-mn').value), depth_w1: parseInt(document.getElementById('d-w1').value),
+            depth_d1: parseInt(document.getElementById('d-d1').value), depth_h4: parseInt(document.getElementById('d-h4').value),
+            timers: [document.getElementById('t-0').value, document.getElementById('t-1').value, document.getElementById('t-2').value, document.getElementById('t-3').value],
+            timers_active: [document.getElementById('ta-0').checked, document.getElementById('ta-1').checked, document.getElementById('ta-2').checked, document.getElementById('ta-3').checked],
+            api1: document.getElementById('api1-a').classList.contains('text-green-500'),
+            api2: document.getElementById('api2-a').classList.contains('text-green-500'),
+            api3: document.getElementById('api3-a').classList.contains('text-green-500'),
+            prompt_text: analyticPromptStorage, scalp_prompt: scalpPromptStorage,
+            min_bet: parseNum('m-min-bet'), max_bet: parseNum('m-max-bet'),
+            min_interval: parseInt(document.getElementById('m-min-int').value), max_interval: parseInt(document.getElementById('m-max-int').value),
+            trade_strategy: currentStrategy,
+            leverage: parseInt(document.getElementById('m-leverage').value),
+            scan_limit: parseInt(document.getElementById('m-scan-limit').value),
+            verify_pause: parseInt(document.getElementById('m-verify-pause').value)
+        };
+        await fetch('/api/save-full-config', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data)});
+        updateStatus("Secured", "text-blue-500");
+    }
+
+    async function runNow() {
+        if (userLevel < 2) return;
+        const btn = document.getElementById('run-btn');
+        btn.innerText = "🛰 ANALYZING..."; btn.disabled = true;
+        updateStatus("Gathering data...", "text-yellow-600");
+        try {
+            const res = await fetch('/api/run-analysis', {method: 'POST'});
+            const data = await res.json();
+            document.getElementById('report-text').innerText = data.report;
+            updateStatus("Complete", "text-green-500");
+        } catch (e) { updateStatus("Error!", "text-red-500"); }
+        btn.innerText = "🚀 RUN MASTER"; btn.disabled = false;
+    }
+
+    async function runOscillatorScanner() {
+        if (userLevel < 2) return;
+        const output = document.getElementById('report-text');
+        const limit = document.getElementById('m-scan-limit').value;
+        updateStatus("Scanning...", "text-yellow-500");
+        output.innerText = ">>> Глобальный скан (" + limit + " пар). Ожидание ~30-40 сек...";
+        const res = await fetch('/api/run-micro-scan', {method: 'POST'});
+        const data = await res.json();
+        if (data.results && data.results.length > 0) { 
+            const getW = (f) => data.results.reduce((a, b) => f(b) > f(a) ? b : a); 
+            const g = getW(r => r.vol * r.swings / (r.trend + 0.1)), i = getW(r => r.vol), s = getW(r => (r.vol > 0.12 ? r.swings : 0) / (r.trend + 0.01)); 
+            const fmt = (l, r) => l.padEnd(16) + r.symbol.padEnd(16) + (r.vol.toFixed(2) + "%").padEnd(22) + (r.swings + " ед.").padEnd(20) + r.trend.toFixed(2) + "%\n"; 
+            output.style.fontFamily = 'monospace'; 
+            output.innerText = "🏆 ЛУЧШИЕ ПАРЫ ПО СТРАТЕГИЯМ\n\n" + "КАТЕГОРИЯ".padEnd(16) + "ПАРА".padEnd(16) + "ВОЛАТИЛЬНОСТЬ".padEnd(22) + "ИНТЕНСИВНОСТЬ".padEnd(20) + "ТРЕНД (3ч)\n" + "─".repeat(90) + "\n" + fmt("ЗОЛОТО", g) + fmt("ДОХОД", i) + fmt("СТАБИЛЬНЫЙ", s); 
+            updateStatus("Done", "text-green-500");
+            return; 
+        }
+        updateStatus("No results", "text-red-500");
+    }
+
+    async function searchModels() {
+        if (userLevel < 2) return;
+        if(!confirm("Начать глобальный поиск моделей? Это обновит ДЖ1-4.")) return;
+        updateStatus("Scanning Models...");
+        const res = await fetch('/api/search-models');
+        const data = await res.json();
+        alert(data.message);
+        location.reload();
+    }
+
+    async function switchTemplate(idx) {
+        if (userLevel < 2) return;
+        const res = await fetch(`/api/templates/switch/${idx}`);
+        if (res.ok) location.reload();
+    }
+
+    async function addTemplate() {
+        if (userLevel < 2) return;
+        const res = await fetch('/api/templates/add', {method: 'POST'});
+        if (res.ok) location.reload();
+    }
+
+    async function deleteTemplate() {
+        if (userLevel < 2) return;
+        const idx = document.getElementById('template-select').value;
+        if (idx == "0") return alert("Cannot delete Master Template");
+        if (!confirm("Delete this template?")) return;
+        const res = await fetch(`/api/templates/delete/${idx}`);
+        if (res.ok) location.reload();
+    }
+
+    setInterval(fetchTradeLogs, 1000); 
+    setInterval(async () => {
+        if (userLevel < 2) return;
+        try {
+            const res = await fetch('/api/get-balance');
+            const b = await res.json();
+            if (b.total) {
+                document.getElementById('bal-total').innerText = '$' + b.total;
+                document.getElementById('bal-avail').innerText = '$' + b.available;
+                document.getElementById('bal-margin').innerText = '$' + b.margin;
+            }
+        } catch(e) {}
+    }, 30000);
+</script>
+{% endblock %}
